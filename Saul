@@ -1,0 +1,95 @@
+-- LocalScript (poner dentro de StarterGui)
+-- Botón único: "Server priv"
+-- Al pulsar, reserva un servidor privado para el mismo PlaceId y teleporta al jugador
+
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+if not player then
+    warn("Este script debe ejecutarse como LocalScript en StarterGui.")
+    return
+end
+
+-- Crear GUI simple (ScreenGui + Button)
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ServerPrivGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local button = Instance.new("TextButton")
+button.Name = "ServerPrivButton"
+button.Parent = screenGui
+button.AnchorPoint = Vector2.new(0.5, 0.5)
+button.Position = UDim2.new(0.5, 0, 0.5, 0)
+button.Size = UDim2.new(0, 220, 0, 50)
+button.BackgroundTransparency = 0.15
+button.BorderSizePixel = 0
+button.Text = "Server priv"
+button.Font = Enum.Font.SourceSansBold
+button.TextSize = 22
+
+-- Label de estado pequeño
+local status = Instance.new("TextLabel")
+status.Name = "StatusLabel"
+status.Parent = screenGui
+status.AnchorPoint = Vector2.new(0.5, 0)
+status.Position = UDim2.new(0.5, 0, 0.5, 40)
+status.Size = UDim2.new(0, 300, 0, 30)
+status.BackgroundTransparency = 1
+status.Text = ""
+status.Font = Enum.Font.SourceSans
+status.TextSize = 18
+
+-- Función que intenta crear/teleportar a un servidor privado
+local function goToPrivateServer()
+    -- Seguridad: evitar llamadas múltiples simultáneas
+    button.Active = false
+    button.Text = "Creando server..."
+    status.Text = "Intentando reservar servidor privado..."
+
+    -- Recomiendo usar game.PlaceId para teletransportar al mismo place.
+    local placeId = game.PlaceId
+
+    local successReserve, accessCodeOrErr = pcall(function()
+        -- ReserveServer devuelve un access code (string)
+        return TeleportService:ReserveServer(placeId)
+    end)
+
+    if not successReserve then
+        warn("Error reservando servidor: ", accessCodeOrErr)
+        status.Text = "Error al reservar servidor."
+        button.Text = "Server priv"
+        button.Active = true
+        return
+    end
+
+    local accessCode = accessCodeOrErr
+    status.Text = "Servidor reservado. Teletransportando..."
+
+    local successTeleport, teleportErr = pcall(function()
+        -- TeleportToPrivateServer(placeId, accessCode, playersTable)
+        TeleportService:TeleportToPrivateServer(placeId, accessCode, {player})
+    end)
+
+    if not successTeleport then
+        warn("Error teletransportando: ", teleportErr)
+        status.Text = "Error al teletransportar."
+        button.Text = "Server priv"
+        button.Active = true
+        return
+    end
+
+    -- Si Teleport fue llamado con éxito, el jugador será enviado; si no, reactivar botón
+    status.Text = "Teleport iniciado..."
+end
+
+button.MouseButton1Click:Connect(function()
+    -- Protege contra ejecución en Studio (no sirve dentro de Studio)
+    if RunService:IsStudio() then
+        status.Text = "No funciona en Studio. Pruébalo en el juego publicado."
+        return
+    end
+    goToPrivateServer()
+end)
